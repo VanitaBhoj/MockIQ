@@ -1,0 +1,24 @@
+
+> interviewiq-frontend@1.0.0 dev
+> next dev -p 3000
+
+   ▲ Next.js 15.5.19
+   - Local:        http://localhost:3000
+   - Network:      http://192.168.1.10:3000
+
+ ✓ Starting...
+ ✓ Ready in 2.9s
+ ○ Compiling /dashboard ...
+ ✓ Compiled /dashboard in 5s (2075 modules)
+ GET /dashboard 200 in 5764ms
+ GET /dashboard 200 in 163ms
+ ○ Compiling /reports/[sessionId] ...
+ ✓ Compiled /reports/[sessionId] in 2.7s (2151 modules)
+ GET /reports/latest 200 in 4021ms
+ ○ Compiling / ...
+ ✓ Compiled / in 1114ms (1553 modules)
+ GET / 200 in 1656ms
+ ○ Compiling /login ...
+ ✓ Compiled /login in 1071ms (1750 modules)
+ GET /login 200 in 1674ms
+[?25h

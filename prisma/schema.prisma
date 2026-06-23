@@ -1,0 +1,728 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  CANDIDATE
+  COACH
+  CONTENT_ADMIN
+  PLACEMENT_OFFICER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum InterviewSessionStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum InterviewMode {
+  HR
+  TECH
+}
+
+enum InterviewStatus {
+  INCOMPLETE
+  COMPLETED
+}
+
+enum InterviewTemplateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum EvaluationStatus {
+  PENDING
+  RULE_BASED_COMPLETED
+  AI_COMPLETED
+  AI_FAILED
+  FINALIZED
+}
+
+enum QuestionType {
+  TEXT
+  CODING
+  MCQ
+}
+
+enum QuestionCategory {
+  TECHNICAL
+  BEHAVIORAL
+  HR
+  APTITUDE
+  SYSTEM_DESIGN
+}
+
+enum QuestionStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+enum AIProvider {
+  OPENAI
+  GEMINI
+  MOCK
+}
+
+enum AIRequestStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  VALIDATION_FAILED
+  FALLBACK_USED
+  TIMEOUT
+}
+
+enum PracticeTaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  SKIPPED
+}
+
+enum PracticeTaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ResponseStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum AuditAction {
+  REGISTER
+  VIEW
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  REFRESH_TOKEN
+  SUBMIT_RESPONSE
+  COMPLETE_SESSION
+  GENERATE_EVALUATION
+  ADD_FEEDBACK
+}
+
+enum PlacementContentCategory {
+  APTITUDE
+  TECHNICAL
+  HR
+  RESUME
+  ROADMAP
+  COMPANY_PREP
+  ANNOUNCEMENT
+}
+
+enum PlacementContentType {
+  TEXT
+  PDF
+  VIDEO_LINK
+  IMAGE
+  LINK
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(320)
+  passwordHash String     @db.Text
+  fullName     String     @db.VarChar(150)
+  role         UserRole   @default(CANDIDATE)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @db.Timestamptz(6)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(6)
+  deletedAt    DateTime?  @db.Timestamptz(6)
+  credits      Int        @default(100)
+
+  candidateProfile         CandidateProfile?
+  createdInterviewTemplates InterviewTemplate[] @relation("InterviewTemplateCreatedBy")
+  createdQuestions          Question[]          @relation("QuestionCreatedBy")
+  updatedQuestions          Question[]          @relation("QuestionUpdatedBy")
+  candidateSessions         InterviewSession[]  @relation("CandidateSessions")
+  candidateResponses        Response[]          @relation("CandidateResponses")
+  candidateEvaluations      Evaluation[]        @relation("CandidateEvaluations")
+  aiAnswerEvaluations       AIAnswerEvaluation[]
+  aiCommunicationFeedbacks  AICommunicationFeedback[]
+  candidateFeedbackReports  FeedbackReport[]    @relation("CandidateFeedbackReports")
+  coachFeedbackReports      FeedbackReport[]    @relation("CoachFeedbackReports")
+  practiceTasks             PracticeTask[]      @relation("CandidatePracticeTasks")
+  resumeUploads             ResumeUpload[]      @relation("CandidateResumeUploads")
+  resumeAnalyses            ResumeAnalysis[]    @relation("CandidateResumeAnalyses")
+  notifications             Notification[]
+  auditLogs                 AuditLog[]          @relation("AuditActor")
+  refreshTokens             RefreshToken[]
+  aiRequestLogs             AIRequestLog[]
+  interviews                Interview[]
+  placementContents         PlacementContent[] @relation("PlacementContentUploadedBy")
+
+  @@index([role])
+  @@index([status])
+  @@index([deletedAt])
+}
+
+model PlacementContent {
+  id           String                   @id @default(uuid()) @db.Uuid
+  title        String                   @db.VarChar(180)
+  description  String                   @db.Text
+  category     PlacementContentCategory
+  contentType  PlacementContentType
+  fileUrl      String?                  @db.VarChar(2048)
+  textContent  String?                  @db.Text
+  storageProvider String?                @db.VarChar(40)
+  storageBucket   String?                @db.VarChar(160)
+  storageKey      String?                @db.VarChar(500)
+  originalFileName String?               @db.VarChar(255)
+  mimeType         String?               @db.VarChar(120)
+  fileSizeBytes    Int?
+  isActive     Boolean                  @default(true)
+  uploadedById String                   @db.Uuid
+  createdAt    DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime                 @updatedAt @db.Timestamptz(6)
+
+  uploadedBy User @relation("PlacementContentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([uploadedById])
+  @@index([category])
+  @@index([contentType])
+  @@index([storageKey])
+  @@index([isActive, createdAt])
+}
+
+model AIRequestLog {
+  id                 String          @id @default(uuid()) @db.Uuid
+  correlationId      String          @unique @db.Uuid
+  actorId            String?         @db.Uuid
+  feature            String          @db.VarChar(100)
+  provider           AIProvider
+  model              String          @db.VarChar(120)
+  promptVersion      String          @db.VarChar(40)
+  status             AIRequestStatus @default(PENDING)
+  inputHash          String?         @db.VarChar(128)
+  requestPayload     Json?
+  rawResponse        Json?
+  validatedOutput    Json?
+  fallbackUsed       Boolean         @default(false)
+  promptTokens       Int             @default(0)
+  completionTokens   Int             @default(0)
+  totalTokens        Int             @default(0)
+  estimatedCostUsd   Decimal?        @db.Decimal(10, 6)
+  latencyMs          Int?
+  retryCount         Int             @default(0)
+  errorCode          String?         @db.VarChar(80)
+  errorMessage       String?         @db.Text
+  createdAt          DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([feature])
+  @@index([provider])
+  @@index([status])
+  @@index([createdAt])
+  @@index([feature, createdAt])
+}
+
+model RefreshToken {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @db.Uuid
+  tokenId           String    @unique @db.Uuid
+  tokenHash         String    @db.Text
+  expiresAt         DateTime  @db.Timestamptz(6)
+  revokedAt         DateTime? @db.Timestamptz(6)
+  replacedByTokenId String?   @db.Uuid
+  createdByIp       String?   @db.VarChar(45)
+  revokedByIp       String?   @db.VarChar(45)
+  userAgent         String?   @db.Text
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenId])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@index([userId, revokedAt])
+}
+
+model CandidateProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  education         String?  @db.VarChar(200)
+  experienceLevel   String?  @db.VarChar(80)
+  targetRole        String?  @db.VarChar(120)
+  targetCompany     String?  @db.VarChar(160)
+  targetInterviewType String? @db.VarChar(80)
+  skills            String[] @default([])
+  resumeSummary     String?  @db.Text
+  profileCompletion Int      @default(0)
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([targetRole])
+}
+
+model InterviewTemplate {
+  id             String                  @id @default(uuid()) @db.Uuid
+  title          String                  @db.VarChar(160)
+  description    String?                 @db.Text
+  interviewType  String                  @db.VarChar(80)
+  targetRole     String                  @db.VarChar(120)
+  difficulty     DifficultyLevel         @default(MEDIUM)
+  duration       Int
+  totalQuestions Int
+  status         InterviewTemplateStatus @default(DRAFT)
+  createdById    String                  @db.Uuid
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(6)
+  deletedAt      DateTime?               @db.Timestamptz(6)
+
+  createdBy User                        @relation("InterviewTemplateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  sessions  InterviewSession[]
+  questions InterviewTemplateQuestion[]
+
+  @@index([status])
+  @@index([targetRole, difficulty])
+  @@index([createdById])
+  @@index([deletedAt])
+}
+
+model InterviewTemplateQuestion {
+  id         String   @id @default(uuid()) @db.Uuid
+  templateId String   @db.Uuid
+  questionId String   @db.Uuid
+  order      Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  template InterviewTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  question Question          @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, questionId])
+  @@unique([templateId, order])
+  @@index([templateId])
+  @@index([questionId])
+}
+
+model Question {
+  id                   String          @id @default(uuid()) @db.Uuid
+  title                String          @db.VarChar(180)
+  questionText         String          @db.Text
+  category             QuestionCategory
+  subCategory          String?         @db.VarChar(120)
+  difficulty           DifficultyLevel @default(MEDIUM)
+  questionType         QuestionType    @default(TEXT)
+  expectedAnswer       String?         @db.Text
+  keywords             String[]        @default([])
+  tags                 String[]        @default([])
+  targetRole           String?         @db.VarChar(120)
+  status               QuestionStatus  @default(DRAFT)
+  createdById          String          @db.Uuid
+  updatedById          String?         @db.Uuid
+  createdAt            DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime        @updatedAt @db.Timestamptz(6)
+  deletedAt            DateTime?       @db.Timestamptz(6)
+  interviewId          String?         @db.Uuid
+  timeLimit            Int?
+  answer               String?         @db.Text
+  confidenceScore      Decimal?        @db.Decimal(5, 2)
+  communicationScore   Decimal?        @db.Decimal(5, 2)
+  correctnessScore     Decimal?        @db.Decimal(5, 2)
+  finalScore           Decimal?        @db.Decimal(5, 2)
+  feedback             String?         @db.Text
+
+  createdBy User       @relation("QuestionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User?      @relation("QuestionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  responses Response[]
+  aiAnswerEvaluations AIAnswerEvaluation[]
+  templates InterviewTemplateQuestion[]
+  interview Interview? @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@index([category])
+  @@index([subCategory])
+  @@index([targetRole])
+  @@index([difficulty])
+  @@index([status])
+  @@index([questionType])
+  @@index([createdById])
+  @@index([updatedById])
+  @@index([deletedAt])
+  @@index([status, category, difficulty, questionType])
+  @@index([interviewId])
+}
+
+model Interview {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  role        String          @db.VarChar(160)
+  experience  String          @db.VarChar(80)
+  mode        InterviewMode
+  resumeText  String          @db.Text
+  status      InterviewStatus @default(INCOMPLETE)
+  finalScore  Decimal         @default(0) @db.Decimal(5, 2)
+  createdAt   DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(6)
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+model InterviewSession {
+  id             String                 @id @default(uuid()) @db.Uuid
+  candidateId    String                 @db.Uuid
+  templateId     String?                @db.Uuid
+  targetRole     String                 @db.VarChar(120)
+  category       String                 @db.VarChar(120)
+  difficulty     DifficultyLevel        @default(MEDIUM)
+  language       String                 @default("English") @db.VarChar(80)
+  status         InterviewSessionStatus @default(PENDING)
+  startedAt      DateTime?              @db.Timestamptz(6)
+  completedAt    DateTime?              @db.Timestamptz(6)
+  duration       Int
+  score          Decimal?               @db.Decimal(5, 2)
+  currentQuestionOrder Int               @default(1)
+  totalQuestions Int                    @default(0)
+  createdAt      DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime               @updatedAt @db.Timestamptz(6)
+
+  candidate       User               @relation("CandidateSessions", fields: [candidateId], references: [id], onDelete: Restrict)
+  template        InterviewTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  responses       Response[]
+  evaluation      Evaluation?
+  feedbackReports FeedbackReport[]
+  practiceTasks   PracticeTask[]
+  aiAnswerEvaluations AIAnswerEvaluation[]
+
+  @@index([candidateId])
+  @@index([templateId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([candidateId, status])
+  @@index([candidateId, createdAt])
+}
+
+model Response {
+  id               String   @id @default(uuid()) @db.Uuid
+  sessionId        String   @db.Uuid
+  questionId       String   @db.Uuid
+  candidateId      String   @db.Uuid
+  answerText       String   @db.Text
+  status           ResponseStatus @default(DRAFT)
+  timeTakenSeconds Int?
+  submittedAt      DateTime @default(now()) @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  session   InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question  Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  candidate User             @relation("CandidateResponses", fields: [candidateId], references: [id], onDelete: Restrict)
+  aiEvaluation AIAnswerEvaluation?
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
+  @@index([questionId])
+  @@index([candidateId])
+  @@index([submittedAt])
+}
+
+model Evaluation {
+  id               String           @id @default(uuid()) @db.Uuid
+  sessionId        String           @unique @db.Uuid
+  candidateId      String           @db.Uuid
+  status           EvaluationStatus @default(PENDING)
+  totalScore       Decimal?         @db.Decimal(6, 2)
+  maxScore         Decimal?         @db.Decimal(6, 2)
+  percentage       Decimal?         @db.Decimal(5, 2)
+  overallScore     Decimal?         @db.Decimal(5, 2)
+  ruleBasedScore   Decimal?         @db.Decimal(5, 2)
+  aiScore          Decimal?         @db.Decimal(5, 2)
+  scoringMethod    String           @default("RULE_BASED") @db.VarChar(40)
+  questionScores   Json?
+  strengths        Json?
+  weaknesses       Json?
+  suggestions      Json?
+  improvementAreas Json?
+  aiErrorMessage   String?          @db.Text
+  evaluatedAt      DateTime?        @db.Timestamptz(6)
+  generatedAt      DateTime?        @db.Timestamptz(6)
+  finalizedAt      DateTime?        @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(6)
+
+  session         InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  candidate       User             @relation("CandidateEvaluations", fields: [candidateId], references: [id], onDelete: Restrict)
+  feedbackReports FeedbackReport[]
+  practiceTasks   PracticeTask[]
+
+  @@index([candidateId])
+  @@index([status])
+  @@index([generatedAt])
+  @@index([candidateId, generatedAt])
+}
+
+model AIAnswerEvaluation {
+  id                 String   @id @default(uuid()) @db.Uuid
+  responseId         String   @unique @db.Uuid
+  sessionId          String   @db.Uuid
+  questionId         String   @db.Uuid
+  candidateId        String   @db.Uuid
+  aiCorrelationId    String?  @db.Uuid
+  deterministicScore Decimal  @db.Decimal(5, 2)
+  aiScore            Decimal? @db.Decimal(5, 2)
+  finalScore         Decimal  @db.Decimal(5, 2)
+  confidence         Decimal? @db.Decimal(4, 3)
+  strengths          Json
+  weaknesses         Json
+  suggestions        Json
+  explanation        String   @db.Text
+  criteriaScores     Json?
+  fallbackUsed       Boolean  @default(false)
+  evaluatedAt        DateTime @default(now()) @db.Timestamptz(6)
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(6)
+
+  response  Response         @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  session   InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question  Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  candidate User             @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+
+  @@index([sessionId])
+  @@index([questionId])
+  @@index([candidateId])
+  @@index([aiCorrelationId])
+  @@index([evaluatedAt])
+}
+
+model AICommunicationFeedback {
+  id                        String          @id @default(uuid()) @db.Uuid
+  actorId                   String?         @db.Uuid
+  aiCorrelationId           String?         @db.Uuid
+  provider                  AIProvider
+  model                     String          @db.VarChar(120)
+  promptVersion             String          @db.VarChar(40)
+  questionText              String          @db.Text
+  candidateAnswer           String          @db.Text
+  interviewType             String          @db.VarChar(80)
+  difficulty                DifficultyLevel
+  targetRole                String          @db.VarChar(120)
+  clarityScore              Int
+  structureScore            Int
+  confidenceScore           Int
+  concisenessScore          Int
+  overallCommunicationScore Int
+  confidence                Decimal         @db.Decimal(4, 3)
+  strengths                 Json
+  improvementAreas          Json
+  rewrittenAnswerSuggestion String          @db.Text
+  explanation               String          @db.Text
+  fallbackUsed              Boolean         @default(false)
+  createdAt                 DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime        @updatedAt @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([aiCorrelationId])
+  @@index([provider])
+  @@index([difficulty])
+  @@index([createdAt])
+}
+
+model FeedbackReport {
+  id                String    @id @default(uuid()) @db.Uuid
+  sessionId         String    @db.Uuid
+  evaluationId      String    @db.Uuid
+  candidateId       String    @db.Uuid
+  coachId           String?   @db.Uuid
+  summary           String    @db.Text
+  strengthsText     String?   @db.Text
+  weaknessesText    String?   @db.Text
+  suggestionsText   String?   @db.Text
+  improvementText   String?   @db.Text
+  recommendedTopics Json?
+  questionFeedback  Json?
+  coachFeedback     String?   @db.Text
+  reviewedAt        DateTime? @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  session    InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  evaluation Evaluation       @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  candidate  User             @relation("CandidateFeedbackReports", fields: [candidateId], references: [id], onDelete: Restrict)
+  coach      User?            @relation("CoachFeedbackReports", fields: [coachId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([evaluationId])
+  @@index([candidateId])
+  @@index([coachId])
+  @@index([createdAt])
+}
+
+model PracticeTask {
+  id           String               @id @default(uuid()) @db.Uuid
+  candidateId  String               @db.Uuid
+  sessionId    String               @db.Uuid
+  evaluationId String?              @db.Uuid
+  title        String               @db.VarChar(180)
+  description  String?              @db.Text
+  category     String               @db.VarChar(120)
+  targetRole   String?              @db.VarChar(120)
+  priority     PracticeTaskPriority @default(MEDIUM)
+  status       PracticeTaskStatus   @default(PENDING)
+  dueDate      DateTime?            @db.Timestamptz(6)
+  completedAt  DateTime?            @db.Timestamptz(6)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(6)
+
+  candidate  User             @relation("CandidatePracticeTasks", fields: [candidateId], references: [id], onDelete: Cascade)
+  session    InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  evaluation Evaluation?      @relation(fields: [evaluationId], references: [id], onDelete: SetNull)
+
+  @@index([candidateId])
+  @@index([sessionId])
+  @@index([evaluationId])
+  @@index([status])
+  @@index([category])
+  @@index([candidateId, status])
+  @@index([candidateId, sessionId])
+}
+
+model ResumeUpload {
+  id                  String   @id @default(uuid()) @db.Uuid
+  candidateId         String   @db.Uuid
+  originalFileName    String   @db.VarChar(255)
+  mimeType            String   @db.VarChar(120)
+  fileSizeBytes       Int
+  storageProvider     String   @db.VarChar(40)
+  storageBucket       String?  @db.VarChar(160)
+  storageKey          String   @db.VarChar(500)
+  fileHash            String   @db.VarChar(128)
+  extractedTextHash   String?  @db.VarChar(128)
+  extractedTextLength Int      @default(0)
+  uploadedAt          DateTime @default(now()) @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @db.Timestamptz(6)
+
+  candidate User             @relation("CandidateResumeUploads", fields: [candidateId], references: [id], onDelete: Cascade)
+  analyses  ResumeAnalysis[]
+
+  @@index([candidateId])
+  @@index([fileHash])
+  @@index([uploadedAt])
+  @@index([candidateId, uploadedAt])
+}
+
+model ResumeAnalysis {
+  id                  String     @id @default(uuid()) @db.Uuid
+  resumeUploadId      String     @db.Uuid
+  candidateId         String     @db.Uuid
+  aiCorrelationId     String?    @db.Uuid
+  provider            AIProvider
+  model               String     @db.VarChar(120)
+  promptVersion       String     @db.VarChar(40)
+  summary             String     @db.Text
+  primaryRole         String?    @db.VarChar(160)
+  interviewType       String     @default("Technical Interview") @db.VarChar(80)
+  experienceLevel     String     @default("Fresher") @db.VarChar(80)
+  experience          Json?
+  projects            Json?
+  skills              Json?
+  certifications      Json       @default("[]")
+  detectedSkills      Json
+  missingSkills       Json
+  projectStrengths    Json
+  improvementSuggestions Json
+  recommendedRoles    Json
+  interviewFocusAreas Json
+  resumeScore         Int
+  confidence          Decimal    @db.Decimal(4, 3)
+  fallbackUsed        Boolean    @default(false)
+  createdAt           DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime   @updatedAt @db.Timestamptz(6)
+
+  resumeUpload ResumeUpload @relation(fields: [resumeUploadId], references: [id], onDelete: Cascade)
+  candidate    User         @relation("CandidateResumeAnalyses", fields: [candidateId], references: [id], onDelete: Cascade)
+
+  @@index([resumeUploadId])
+  @@index([candidateId])
+  @@index([aiCorrelationId])
+  @@index([createdAt])
+  @@index([candidateId, createdAt])
+}
+
+model Notification {
+  id                String             @id @default(uuid()) @db.Uuid
+  userId            String             @db.Uuid
+  title             String             @db.VarChar(160)
+  message           String             @db.Text
+  type              String             @default("GENERAL") @db.VarChar(60)
+  status            NotificationStatus @default(UNREAD)
+  relatedEntityType String?            @db.VarChar(80)
+  relatedEntityId   String?            @db.Uuid
+  readAt            DateTime?          @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([type])
+  @@index([createdAt])
+  @@index([userId, status, createdAt])
+}
+
+model AuditLog {
+  id          String      @id @default(uuid()) @db.Uuid
+  actorId     String?     @db.Uuid
+  action      AuditAction
+  entityType  String      @db.VarChar(80)
+  entityId    String?     @db.Uuid
+  description String?     @db.Text
+  metadata    Json?
+  ipAddress   String?     @db.VarChar(45)
+  userAgent   String?     @db.Text
+  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
