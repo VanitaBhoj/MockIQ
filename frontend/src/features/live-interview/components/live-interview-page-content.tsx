@@ -76,6 +76,10 @@ export function LiveInterviewPageContent({ interviewId }: { interviewId: string 
   }, [question?.answer, question?.id]);
 
   useEffect(() => {
+    if (interview?.status === 'COMPLETED') setShowResults(true);
+  }, [interview?.status]);
+
+  useEffect(() => {
     if (!question || spokenQuestion.current === question.id) return;
     spokenQuestion.current = question.id;
     speech.speak(question.question);

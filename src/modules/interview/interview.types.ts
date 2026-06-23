@@ -86,3 +86,21 @@ export type InterviewResultResponse = {
     updatedAt: string;
   }>;
 };
+
+export type InterviewHistoryItem = {
+  id: string;
+  role: string;
+  experience: string;
+  mode: InterviewMode;
+  status: InterviewStatus;
+  finalScore: number;
+  answeredQuestions: number;
+  totalQuestions: number;
+  createdAt: string;
+  updatedAt: string;
+  candidate: {
+    id: string;
+    fullName: string;
+    email: string;
+  };
+};

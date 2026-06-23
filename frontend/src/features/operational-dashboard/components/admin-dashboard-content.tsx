@@ -17,6 +17,7 @@ import { normalizeApiError } from '@/services/api-client';
 import { AdminContentManager } from '@/features/placement-content/components/admin-content-manager';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { InterviewHistoryCard } from '@/features/live-interview/components/interview-history-card';
 
 export function AdminDashboardContent() {
   const { user, isLoading } = useAuth();
@@ -124,6 +125,7 @@ export function AdminDashboardContent() {
         </div>
 
         <QuestionBankChart title="Questions by status" data={statusData} labelKey="status" />
+        <InterviewHistoryCard admin />
       </div>
     </>
   );

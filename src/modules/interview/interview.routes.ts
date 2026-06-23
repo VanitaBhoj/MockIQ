@@ -18,6 +18,8 @@ interviewRouter.post(
   interviewController.generateQuestions,
 );
 
+interviewRouter.get('/', authenticate, interviewController.listInterviews);
+
 interviewRouter.post(
   '/:interviewId/questions/:questionId/submit-answer',
   authenticate,

@@ -14,6 +14,7 @@ import { ScoreTrendChart } from '@/features/dashboard/components/charts/score-tr
 import { SummaryCard } from '@/features/dashboard/components/summary-card';
 import { WelcomeSection } from '@/features/dashboard/components/welcome-section';
 import { formatScore, formatSignedPercent } from '@/features/dashboard/lib/dashboard-format';
+import { InterviewHistoryCard } from '@/features/live-interview/components/interview-history-card';
 
 export function DashboardPageContent() {
   const dashboardQuery = useCandidateDashboardQuery();
@@ -99,6 +100,7 @@ export function DashboardPageContent() {
           </div>
           <RecentActivityList activities={dashboard.recentActivity} />
         </section>
+        <InterviewHistoryCard />
       </div>
     </>
   );

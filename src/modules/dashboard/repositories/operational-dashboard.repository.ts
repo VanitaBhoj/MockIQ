@@ -189,6 +189,10 @@ export class OperationalDashboardRepository {
       submittedResponses,
       feedbackReports,
       practiceTasks,
+      adaptiveInterviews,
+      completedAdaptiveInterviews,
+      activeAdaptiveInterviews,
+      adaptiveAnswers,
     ] = await prisma.$transaction([
       prisma.user.count({ where: { deletedAt: null } }),
       prisma.user.count({ where: { role: 'CANDIDATE', deletedAt: null } }),
@@ -215,13 +219,17 @@ export class OperationalDashboardRepository {
       prisma.response.count({ where: { status: 'SUBMITTED' } }),
       prisma.feedbackReport.count(),
       prisma.practiceTask.count(),
+      prisma.interview.count(),
+      prisma.interview.count({ where: { status: 'COMPLETED' } }),
+      prisma.interview.count({ where: { status: 'INCOMPLETE' } }),
+      prisma.question.count({ where: { interviewId: { not: null }, answer: { not: null } } }),
     ]);
 
     return {
       totalUsers,
       totalCandidates,
-      totalSessions,
-      totalEvaluations,
+      totalSessions: totalSessions + adaptiveInterviews,
+      totalEvaluations: totalEvaluations + completedAdaptiveInterviews,
       questionBank: {
         totalQuestions,
         activeQuestions,
@@ -237,9 +245,9 @@ export class OperationalDashboardRepository {
         })),
       },
       platformActivity: {
-        completedSessions,
-        activeSessions,
-        submittedResponses,
+        completedSessions: completedSessions + completedAdaptiveInterviews,
+        activeSessions: activeSessions + activeAdaptiveInterviews,
+        submittedResponses: submittedResponses + adaptiveAnswers,
         feedbackReports,
         practiceTasks,
       },

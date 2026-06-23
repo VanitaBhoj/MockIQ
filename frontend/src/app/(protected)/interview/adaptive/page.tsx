@@ -1,5 +1,5 @@
-import { AdaptiveInterviewPageContent } from '@/features/adaptive-interview/components/adaptive-interview-page-content';
+import { redirect } from 'next/navigation';
 
-export default function AdaptiveInterviewPage() {
-  return <AdaptiveInterviewPageContent />;
+export default function LegacyAdaptiveInterviewPage() {
+  redirect('/adaptive');
 }

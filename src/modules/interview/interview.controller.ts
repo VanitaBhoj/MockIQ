@@ -7,6 +7,14 @@ import { InterviewService } from './interview.service.js';
 export class InterviewController {
   constructor(private readonly interviewService = new InterviewService()) {}
 
+  listInterviews = asyncHandler(async (req, res) => {
+    if (!req.user) {
+      throw new HttpError(httpStatus.UNAUTHORIZED, 'AUTH_REQUIRED', 'Authentication is required.');
+    }
+    const result = await this.interviewService.listInterviewHistory(req.user.id, req.user.role);
+    res.status(httpStatus.OK).json(successResponse(result, { requestId: req.requestId }));
+  });
+
   generateQuestions = asyncHandler(async (req, res) => {
     if (!req.user) {
       throw new HttpError(httpStatus.UNAUTHORIZED, 'AUTH_REQUIRED', 'Authentication is required.');

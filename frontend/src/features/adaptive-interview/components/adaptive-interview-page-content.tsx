@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { useAnalyzeResumeMutation, useAnalyzeResumeTextMutation } from '@/features/adaptive-interview/api/resume-analysis.queries';
 import { extractResumePdfText } from '@/features/adaptive-interview/lib/extract-resume-pdf';
 import { normalizeApiError } from '@/services/api-client';
+import { useGenerateLiveInterview } from '@/features/live-interview/api/live-interview.queries';
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const allowedResumeExtensions = ['.pdf', '.doc', '.docx'];
@@ -39,6 +40,7 @@ export function AdaptiveInterviewPageContent() {
   const inputRef = useRef<HTMLInputElement>(null);
   const analysisMutation = useAnalyzeResumeMutation();
   const textAnalysisMutation = useAnalyzeResumeTextMutation();
+  const generateInterview = useGenerateLiveInterview();
   const [file, setFile] = useState<File | null>(null);
   const [pastedResumeText, setPastedResumeText] = useState('');
   const [role, setRole] = useState('');
@@ -49,8 +51,9 @@ export function AdaptiveInterviewPageContent() {
   const [isExtracting, setIsExtracting] = useState(false);
 
   const result = analysisMutation.data?.extractedResume ?? textAnalysisMutation.data;
-  const busy = isExtracting || analysisMutation.isPending || textAnalysisMutation.isPending;
-  const requestError = analysisMutation.error ?? textAnalysisMutation.error;
+  const analyzing = isExtracting || analysisMutation.isPending || textAnalysisMutation.isPending;
+  const busy = analyzing || generateInterview.isPending;
+  const requestError = analysisMutation.error ?? textAnalysisMutation.error ?? generateInterview.error;
   const error = localError ?? (requestError ? normalizeApiError(requestError).message : null);
   const detectedSkills = result ? Object.values(result.skills).flat() : [];
   const incompleteResume = Boolean(result && (result.projects.length === 0 || detectedSkills.length === 0));
@@ -131,16 +134,21 @@ export function AdaptiveInterviewPageContent() {
     }
   };
 
-  const startInterview = () => {
-    if (!result || incompleteResume) return;
-    sessionStorage.setItem('adaptive-resume-context', JSON.stringify({
-      role: result.role,
-      experience: result.experience,
-      projects: result.projects,
-      skills: result.skills,
-    }));
-    const params = new URLSearchParams({ targetRole: role, interviewType, experience });
-    router.push(`/interview/setup?${params.toString()}` as Route);
+  const startInterview = async () => {
+    if (!result || incompleteResume || generateInterview.isPending) return;
+    setLocalError(null);
+
+    try {
+      const generated = await generateInterview.mutateAsync({
+        role: role.trim(),
+        experience: experience.trim(),
+        mode: /\b(hr|behavioral)\b/i.test(interviewType) ? 'HR' : 'TECH',
+        resumeText: result.cleanResumeText,
+      });
+      router.replace(`/interview/live/${generated.interviewId}` as Route);
+    } catch (caughtError) {
+      setLocalError(normalizeApiError(caughtError).message);
+    }
   };
 
   return (
@@ -272,7 +280,7 @@ export function AdaptiveInterviewPageContent() {
             {busy || progress > 0 ? (
               <div className="mt-3">
                 <div className="mb-1.5 flex justify-between text-xs text-slate-500">
-                  <span>{busy ? (isExtracting ? 'Reading your resume...' : 'Finding your best interview setup...') : 'Resume analyzed'}</span>
+                  <span>{generateInterview.isPending ? 'Generating your 10 interview questions...' : busy ? (isExtracting ? 'Reading your resume...' : 'Finding your best interview setup...') : 'Resume analyzed'}</span>
                   <span>{progress}%</span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -327,17 +335,18 @@ export function AdaptiveInterviewPageContent() {
                 disabled={(!file && pastedResumeText.trim().length < 50) || busy}
                 className="h-12 w-full rounded-xl bg-slate-900 text-white hover:bg-slate-800"
               >
-                {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-                {busy ? 'Analyzing resume' : result ? 'Analyze again' : 'Analyze resume'}
+                {analyzing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                {analyzing ? 'Analyzing resume' : result ? 'Analyze again' : 'Analyze resume'}
               </Button>
 
               <Button
                 type="button"
-                onClick={startInterview}
+                onClick={() => void startInterview()}
                 disabled={!result || incompleteResume || !role.trim() || !experience.trim()}
                 className="h-12 w-full rounded-xl bg-indigo-600 text-white hover:bg-indigo-700"
               >
-                Start interview
+                {generateInterview.isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
+                {generateInterview.isPending ? 'Generating interview' : 'Start interview'}
               </Button>
             </div>
 

@@ -9,12 +9,40 @@ import type {
   GenerateInterviewQuestionsResponse,
   GeneratedQuestionInput,
   InterviewResultResponse,
+  InterviewHistoryItem,
   SubmitAnswerResponse,
 } from './interview.types.js';
 
 const INTERVIEW_CREDIT_COST = 50;
 
 export class InterviewRepository {
+  async listInterviewHistory(userId: string | null): Promise<InterviewHistoryItem[]> {
+    const interviews = await prisma.interview.findMany({
+      ...(userId ? { where: { userId } } : {}),
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+      select: {
+        id: true, role: true, experience: true, mode: true, status: true, finalScore: true, createdAt: true, updatedAt: true,
+        user: { select: { id: true, fullName: true, email: true } },
+        _count: { select: { questions: true } },
+        questions: { where: { answer: { not: null } }, select: { id: true } },
+      },
+    });
+
+    return interviews.map((interview) => ({
+      id: interview.id,
+      role: interview.role,
+      experience: interview.experience,
+      mode: interview.mode,
+      status: interview.status,
+      finalScore: Number(interview.finalScore),
+      answeredQuestions: interview.questions.length,
+      totalQuestions: interview._count.questions,
+      createdAt: interview.createdAt.toISOString(),
+      updatedAt: interview.updatedAt.toISOString(),
+      candidate: interview.user,
+    }));
+  }
   async getUserCredits(userId: string): Promise<number | null> {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -167,9 +195,9 @@ export class InterviewRepository {
     });
   }
 
-  async getInterviewResult(userId: string, interviewId: string): Promise<InterviewResultResponse | null> {
+  async getInterviewResult(userId: string | null, interviewId: string): Promise<InterviewResultResponse | null> {
     const interview = await prisma.interview.findFirst({
-      where: { id: interviewId, userId },
+      where: { id: interviewId, ...(userId ? { userId } : {}) },
       select: {
         id: true,
         role: true,

@@ -1,6 +1,7 @@
 import { DifficultyLevel, UserRole } from '../../generated/prisma/client.js';
 import { hasUserAccess } from '../../auth/role-access.js';
 import { AIService } from '../../ai/services/ai.service.js';
+import { env } from '../../config/env.js';
 import { HttpError } from '../../common/http-error.js';
 import { httpStatus } from '../../common/http-status.js';
 import { InterviewRepository } from './interview.repository.js';
@@ -19,6 +20,7 @@ import type {
   GeneratedQuestionInput,
   InterviewResumeContext,
   InterviewResultResponse,
+  InterviewHistoryItem,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
   AnswerEvaluation,
@@ -32,6 +34,11 @@ export class InterviewService {
     private readonly aiService = new AIService(),
   ) {}
 
+  async listInterviewHistory(userId: string, userRole: UserRole): Promise<InterviewHistoryItem[]> {
+    this.assertCandidate(userRole);
+    return this.repository.listInterviewHistory(userRole === UserRole.CONTENT_ADMIN ? null : userId);
+  }
+
   async generateQuestions(
     userId: string,
     userRole: UserRole,
@@ -40,6 +47,8 @@ export class InterviewService {
     if (!hasUserAccess(userRole)) {
       throw new HttpError(httpStatus.FORBIDDEN, 'INTERVIEW_FORBIDDEN', 'Only candidates can start an interview.');
     }
+
+    this.assertAIConfigured();
 
     const credits = await this.repository.getUserCredits(userId);
     if (credits === null) {
@@ -95,6 +104,7 @@ export class InterviewService {
     input: SubmitAnswerRequest,
   ): Promise<SubmitAnswerResponse> {
     this.assertCandidate(userRole);
+    this.assertAIConfigured();
     const interview = await this.repository.findOwnedInterviewForEvaluation(userId, interviewId);
     if (!interview) {
       throw new HttpError(httpStatus.NOT_FOUND, 'INTERVIEW_NOT_FOUND', 'Interview was not found.');
@@ -147,7 +157,7 @@ export class InterviewService {
     interviewId: string,
   ): Promise<InterviewResultResponse> {
     this.assertCandidate(userRole);
-    const result = await this.repository.getInterviewResult(userId, interviewId);
+    const result = await this.repository.getInterviewResult(userRole === UserRole.CONTENT_ADMIN ? null : userId, interviewId);
     if (!result) {
       throw new HttpError(httpStatus.NOT_FOUND, 'INTERVIEW_NOT_FOUND', 'Interview was not found.');
     }
@@ -199,6 +209,40 @@ export class InterviewService {
   private assertCandidate(role: UserRole): void {
     if (!hasUserAccess(role)) {
       throw new HttpError(httpStatus.FORBIDDEN, 'INTERVIEW_FORBIDDEN', 'Only candidates can access interviews.');
+    }
+  }
+
+  private assertAIConfigured(): void {
+    if (env.AI_PROVIDER === 'MOCK') {
+      throw new HttpError(
+        httpStatus.SERVICE_UNAVAILABLE,
+        'INTERVIEW_AI_NOT_CONFIGURED',
+        'AI interview generation is not configured. Set AI_PROVIDER and a server-side provider API key.',
+      );
+    }
+
+    if (env.AI_PROVIDER === 'GEMINI' && !env.GEMINI_API_KEY) {
+      throw new HttpError(
+        httpStatus.SERVICE_UNAVAILABLE,
+        'GEMINI_API_KEY_MISSING',
+        'Gemini is selected but GEMINI_API_KEY is missing from the backend environment.',
+      );
+    }
+
+    if (env.AI_PROVIDER === 'OPENAI' && !env.OPENAI_API_KEY) {
+      throw new HttpError(
+        httpStatus.SERVICE_UNAVAILABLE,
+        'OPENAI_API_KEY_MISSING',
+        'OpenAI is selected but OPENAI_API_KEY is missing from the backend environment.',
+      );
+    }
+
+    if (env.AI_MODEL.startsWith('mock-')) {
+      throw new HttpError(
+        httpStatus.SERVICE_UNAVAILABLE,
+        'AI_MODEL_NOT_CONFIGURED',
+        'A real AI model must be configured in AI_MODEL before starting an interview.',
+      );
     }
   }
 }

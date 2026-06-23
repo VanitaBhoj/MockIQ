@@ -1,11 +1,12 @@
 ﻿'use client';
 
 import type { Route } from 'next';
-import { ArrowRight, CheckCircle2, RotateCcw, TrendingUp } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, RotateCcw, TrendingUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { LiveInterview } from '@/features/live-interview/types/live-interview.types';
+import { downloadInterviewReport } from '@/features/live-interview/lib/download-interview-report';
 
 export function FinalInterviewResult({ interview }: { interview: LiveInterview }) {
   const router = useRouter();
@@ -31,7 +32,7 @@ export function FinalInterviewResult({ interview }: { interview: LiveInterview }
 
       <Card><CardHeader><CardTitle className="text-base">General improvement tips</CardTitle></CardHeader><CardContent className="grid gap-3">{weakAreas.map((question, index) => <div key={question.id} className="flex gap-3 rounded-lg border p-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-100 text-xs font-bold text-amber-800">{index + 1}</span><p className="text-sm leading-6 text-slate-700">{question.feedback}</p></div>)}</CardContent></Card>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end"><Button variant="outline" onClick={() => router.push('/interview/adaptive' as Route)}><RotateCcw className="h-4 w-4" />Retake interview</Button><Button onClick={() => router.push('/dashboard' as Route)}>Go to dashboard<ArrowRight className="h-4 w-4" /></Button></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end"><Button variant="outline" onClick={() => downloadInterviewReport(interview)}><Download className="h-4 w-4" />Download report</Button><Button variant="outline" onClick={() => router.push('/adaptive' as Route)}><RotateCcw className="h-4 w-4" />Retake interview</Button><Button onClick={() => router.push('/dashboard' as Route)}>Go to dashboard<ArrowRight className="h-4 w-4" /></Button></div>
     </div>
   );
 }

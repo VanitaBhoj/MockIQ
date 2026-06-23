@@ -85,6 +85,8 @@ export class CandidateDashboardRepository {
       firstEvaluation,
       pendingTasks,
       completedTasks,
+      evaluationScoreCount,
+      adaptiveInterviews,
     ] = await prisma.$transaction([
       prisma.interviewSession.count({ where: { candidateId } }),
       prisma.interviewSession.count({ where: { candidateId, status: 'COMPLETED' } }),
@@ -103,7 +105,7 @@ export class CandidateDashboardRepository {
           percentage: { not: null },
         },
         orderBy: [{ evaluatedAt: 'desc' }, { generatedAt: 'desc' }, { createdAt: 'desc' }],
-        select: { percentage: true },
+        select: { percentage: true, evaluatedAt: true, generatedAt: true, createdAt: true },
       }),
       prisma.evaluation.findFirst({
         where: {
@@ -111,20 +113,44 @@ export class CandidateDashboardRepository {
           percentage: { not: null },
         },
         orderBy: [{ evaluatedAt: 'asc' }, { generatedAt: 'asc' }, { createdAt: 'asc' }],
-        select: { percentage: true },
+        select: { percentage: true, evaluatedAt: true, generatedAt: true, createdAt: true },
       }),
       prisma.practiceTask.count({ where: { candidateId, status: { in: ['PENDING', 'IN_PROGRESS'] } } }),
       prisma.practiceTask.count({ where: { candidateId, status: 'COMPLETED' } }),
+      prisma.evaluation.count({ where: { candidateId, percentage: { not: null } } }),
+      prisma.interview.findMany({
+        where: { userId: candidateId },
+        orderBy: { updatedAt: 'asc' },
+        select: { status: true, finalScore: true, updatedAt: true },
+      }),
     ]);
 
+    const adaptiveScores = adaptiveInterviews.filter((item) => item.status === 'COMPLETED').map((item) => Number(item.finalScore));
+    const scoreCount = evaluationScoreCount + adaptiveScores.length;
+    const scoreTotal = Number(scoreAggregate._avg.percentage ?? 0) * evaluationScoreCount + adaptiveScores.reduce((sum, score) => sum + score, 0);
+    const evaluationLatestAt = latestEvaluation
+      ? (latestEvaluation.evaluatedAt ?? latestEvaluation.generatedAt ?? latestEvaluation.createdAt)
+      : null;
+    const evaluationFirstAt = firstEvaluation
+      ? (firstEvaluation.evaluatedAt ?? firstEvaluation.generatedAt ?? firstEvaluation.createdAt)
+      : null;
+    const latestAdaptive = [...adaptiveInterviews].reverse().find((item) => item.status === 'COMPLETED');
+    const firstAdaptive = adaptiveInterviews.find((item) => item.status === 'COMPLETED');
+    const latestScore = latestAdaptive && (!evaluationLatestAt || latestAdaptive.updatedAt > evaluationLatestAt)
+      ? Number(latestAdaptive.finalScore)
+      : latestEvaluation?.percentage === undefined ? null : Number(latestEvaluation.percentage);
+    const firstScore = firstAdaptive && (!evaluationFirstAt || firstAdaptive.updatedAt < evaluationFirstAt)
+      ? Number(firstAdaptive.finalScore)
+      : firstEvaluation?.percentage === undefined ? null : Number(firstEvaluation.percentage);
+
     return {
-      totalInterviews,
-      completedInterviews,
-      activeInterviews,
-      averageScore: scoreAggregate._avg.percentage === null ? null : Number(scoreAggregate._avg.percentage),
-      bestScore: scoreAggregate._max.percentage === null ? null : Number(scoreAggregate._max.percentage),
-      latestScore: latestEvaluation?.percentage === undefined ? null : Number(latestEvaluation.percentage),
-      firstScore: firstEvaluation?.percentage === undefined ? null : Number(firstEvaluation.percentage),
+      totalInterviews: totalInterviews + adaptiveInterviews.length,
+      completedInterviews: completedInterviews + adaptiveInterviews.filter((item) => item.status === 'COMPLETED').length,
+      activeInterviews: activeInterviews + adaptiveInterviews.filter((item) => item.status === 'INCOMPLETE').length,
+      averageScore: scoreCount ? scoreTotal / scoreCount : null,
+      bestScore: Math.max(Number(scoreAggregate._max.percentage ?? 0), ...adaptiveScores) || null,
+      latestScore,
+      firstScore,
       pendingTasks,
       completedTasks,
     };

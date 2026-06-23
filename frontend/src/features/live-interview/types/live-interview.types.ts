@@ -43,3 +43,28 @@ export type SubmitAnswerResult = {
   interviewFinalScore: number;
   status: LiveInterviewStatus;
 };
+
+export type GenerateLiveInterviewPayload = {
+  role: string;
+  experience: string;
+  mode: 'HR' | 'TECH';
+  resumeText: string;
+};
+
+export type GenerateLiveInterviewResult = {
+  interviewId: string;
+  questions: Array<{
+    id: string;
+    question: string;
+    difficulty: LiveQuestionDifficulty;
+    timeLimit: number;
+  }>;
+};
+
+export type InterviewHistoryItem = {
+  id: string; role: string; experience: string; mode: string;
+  status: LiveInterviewStatus; finalScore: number;
+  answeredQuestions: number; totalQuestions: number;
+  createdAt: string; updatedAt: string;
+  candidate: { id: string; fullName: string; email: string };
+};

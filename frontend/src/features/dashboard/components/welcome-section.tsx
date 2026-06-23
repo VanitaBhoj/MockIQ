@@ -16,7 +16,7 @@ export function WelcomeSection() {
           <p className="mt-2 text-sm leading-6 text-slate-600">Use your latest progress to choose the most useful next step.</p>
         </div>
         <Button asChild>
-          <Link href="/interview/adaptive">Start interview<ArrowRight className="h-4 w-4" /></Link>
+          <Link href="/interview/setup">Start interview<ArrowRight className="h-4 w-4" /></Link>
         </Button>
       </CardContent>
     </Card>

@@ -1,4 +1,4 @@
-import type { DifficultyLevel, QuestionCategory, QuestionType } from '@/features/questions/types/question.types';
+import type { DifficultyLevel } from '@/features/questions/types/question.types';
 
 export type InterviewTemplateStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
@@ -74,44 +74,4 @@ export type InterviewSessionSetupResponse = {
     order: number;
   }>;
   createdAt: string;
-};
-
-export type AdaptiveQuestionPayload = {
-  targetRole: string;
-  interviewType: string;
-  difficulty: DifficultyLevel;
-  category?: QuestionCategory;
-  questionType?: QuestionType;
-  questionCount?: number;
-  resumeContext: {
-    role: string;
-    experience: string;
-    projects: Array<{ name: string; description: string; techStack: string[] }>;
-    skills: {
-      languages: string[];
-      frameworks: string[];
-      databases: string[];
-      tools: string[];
-      otherSkills: string[];
-    };
-  };
-};
-
-export type AdaptiveQuestionResponse = {
-  questions: Array<{
-    title: string;
-    questionText: string;
-    category: QuestionCategory;
-    subCategory: string | null;
-    difficulty: DifficultyLevel;
-    questionType: QuestionType;
-    expectedAnswer: string;
-    keywords: string[];
-    tags: string[];
-    targetedWeakAreas: string[];
-    adaptationReason: string;
-  }>;
-  source: 'AI' | 'RESUME_FALLBACK';
-  correlationId: string | null;
-  promptVersion: string;
 };

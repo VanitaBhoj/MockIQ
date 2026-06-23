@@ -21,7 +21,7 @@ export function AppSidebar({ className, onNavigate }: { className?: string; onNa
           InterviewIQ
         </Link>
       </div>
-      {user?.role === 'CANDIDATE' ? <div className="px-3 pt-4"><Link href="/interview/adaptive" onClick={onNavigate} className="flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Plus className="h-4 w-4" />New interview</Link></div> : null}
+      {user?.role === 'CANDIDATE' ? <div className="px-3 pt-4"><Link href="/interview" onClick={onNavigate} className="flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"><Plus className="h-4 w-4" />New interview</Link></div> : null}
       <p className="px-5 pb-2 pt-6 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Workspace</p>
       <nav className="grid gap-1 px-3">
         {navigation.map((item) => {
